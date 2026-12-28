@@ -639,6 +639,9 @@ int ToneContext::mixBuffer(AudioBuffer * buffer, int volume, unsigned int fade)
 
 void AudioQueue::wakeup()
 {
+#if defined(AUDIO_DAC) && (defined(STM32H5) || defined(STM32H7) || defined(STM32H7RS))
+  bool allowSingleBuffer = false;
+#endif
   DEBUG_TIMER_START(debugTimerAudioConsume);
   audioConsumeCurrentBuffer();
   DEBUG_TIMER_STOP(debugTimerAudioConsume);
@@ -711,12 +714,22 @@ void AudioQueue::wakeup()
 #endif
     } else {
       // break the endless loop
+#if defined(AUDIO_DAC) && (defined(STM32H5) || defined(STM32H7) || defined(STM32H7RS))
+      allowSingleBuffer = true;
+#endif
       break;
     }
     DEBUG_TIMER_START(debugTimerAudioConsume);
     audioConsumeCurrentBuffer();
     DEBUG_TIMER_STOP(debugTimerAudioConsume);
   }
+#if defined(AUDIO_DAC) && (defined(STM32H5) || defined(STM32H7) || defined(STM32H7RS))
+  // A final single buffer is a complete short fragment. Allow it to start
+  // with silence in the second half; otherwise wait for a second buffer.
+  DEBUG_TIMER_START(debugTimerAudioConsume);
+  audioConsumeCurrentBuffer(allowSingleBuffer && currentSpeakerVolume > 0);
+  DEBUG_TIMER_STOP(debugTimerAudioConsume);
+#endif
 }
 
 inline unsigned int getToneLength(uint16_t len)
